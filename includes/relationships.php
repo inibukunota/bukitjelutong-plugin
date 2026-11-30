@@ -1,0 +1,71 @@
+<?php
+defined('ABSPATH') || exit;
+
+function bjdc_get_related_businesses($post_id) {
+    $ids = array_map('absint', (array) get_post_meta($post_id, '_bjdc_related_businesses', true));
+    $ids = array_values(array_unique(array_filter($ids)));
+
+    if (!$ids) {
+        return [];
+    }
+
+    return get_posts([
+        'post_type' => 'business',
+        'post__in' => $ids,
+        'post_status' => 'publish',
+        'posts_per_page' => -1,
+        'orderby' => 'post__in',
+    ]);
+}
+
+function bjdc_get_offer_business($offer_id) {
+    $id = absint(get_post_meta($offer_id, '_bjdc_offer_business', true));
+
+    if (!$id || get_post_type($id) !== 'business' || get_post_status($id) !== 'publish') {
+        return null;
+    }
+
+    return get_post($id);
+}
+
+function bjdc_get_business_events($business_id, $limit = 6) {
+    $business_id = absint($business_id);
+    $limit = max(1, min(50, absint($limit)));
+
+    if (!$business_id) {
+        return [];
+    }
+
+    return get_posts([
+        'post_type' => 'event',
+        'post_status' => 'publish',
+        'posts_per_page' => $limit,
+        'meta_query' => [[
+            'key' => '_bjdc_related_businesses',
+            'value' => '"' . $business_id . '"',
+            'compare' => 'LIKE',
+        ]],
+        'meta_key' => '_bjdc_event_start',
+        'orderby' => 'meta_value',
+        'order' => 'ASC',
+    ]);
+}
+
+function bjdc_get_business_offers($business_id, $limit = 6) {
+    $business_id = absint($business_id);
+    $limit = max(1, min(50, absint($limit)));
+
+    if (!$business_id) {
+        return [];
+    }
+
+    return get_posts([
+        'post_type' => 'offer',
+        'post_status' => 'publish',
+        'posts_per_page' => $limit,
+        'meta_key' => '_bjdc_offer_business',
+        'meta_value' => $business_id,
+        'orderby' => 'date',
+        'order' => 'DESC',
+    ]);
+}
