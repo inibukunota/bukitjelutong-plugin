@@ -42,7 +42,7 @@ function bjdc_get_business_events($business_id, $limit = 6) {
         'posts_per_page' => $limit,
         'meta_query' => [[
             'key' => '_bjdc_related_businesses',
-            'value' => '"' . $business_id . '"',
+            'value' => 'i:' . $business_id . ';',
             'compare' => 'LIKE',
         ]],
         'meta_key' => '_bjdc_event_start',
