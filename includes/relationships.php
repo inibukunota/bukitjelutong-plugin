@@ -85,9 +85,9 @@ function bjdc_get_business_offers($business_id, $limit = 6) {
             ],
             [
                 'key' => '_bjdc_offer_end',
-                'value' => current_time('Y-m-d H:i:s'),
+                'value' => current_time('Y-m-d'),
                 'compare' => '>=',
-                'type' => 'DATETIME',
+                'type' => 'DATE',
             ],
         ],
         'orderby' => 'date',
