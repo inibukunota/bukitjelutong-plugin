@@ -21,14 +21,14 @@ function bjdc_schema_site_name() {
     return get_bloginfo('name');
 }
 
-function bjdc_schema_datetime($value) {
+function bjdc_schema_date($value) {
     if (!$value) {
         return null;
     }
 
-    $date = DateTime::createFromFormat('Y-m-d H:i:s', $value, wp_timezone());
+    $date = DateTime::createFromFormat('!Y-m-d', $value, wp_timezone());
 
-    return $date ? $date->format(DateTime::ATOM) : null;
+    return $date && $date->format('Y-m-d') === $value ? $date->format('Y-m-d') : null;
 }
 
 function bjdc_schema_head() {
@@ -113,8 +113,8 @@ function bjdc_schema_event($post_id) {
         'description' => wp_strip_all_tags(get_the_excerpt($post_id)),
         'url' => get_permalink($post_id),
         'image' => bjdc_schema_image($post_id),
-        'startDate' => bjdc_schema_datetime($start),
-        'endDate' => bjdc_schema_datetime($end),
+        'startDate' => bjdc_schema_date($start),
+        'endDate' => bjdc_schema_date($end),
         'location' => $location ? [
             '@type' => 'Place',
             'name' => $location,
