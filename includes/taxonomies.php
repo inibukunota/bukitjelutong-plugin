@@ -16,7 +16,11 @@ function bjdc_register_taxonomies() {
         'show_in_rest' => true,
         'show_admin_column' => true,
         'hierarchical' => true,
-        'rewrite' => ['slug' => 'business-category', 'with_front' => false],
+        'rewrite' => [
+            'slug' => 'business-category',
+            'with_front' => false,
+            'feeds' => false,
+        ],
     ]);
 
     register_taxonomy('commercial_area', ['business'], [
@@ -33,7 +37,11 @@ function bjdc_register_taxonomies() {
         'show_in_rest' => true,
         'show_admin_column' => true,
         'hierarchical' => true,
-        'rewrite' => ['slug' => 'area', 'with_front' => false],
+        'rewrite' => [
+            'slug' => 'area',
+            'with_front' => false,
+            'feeds' => false,
+        ],
     ]);
 }
 add_action('init', 'bjdc_register_taxonomies');
@@ -75,4 +83,3 @@ function bjdc_seed_taxonomy_terms() {
         }
     }
 }
-add_action('init', 'bjdc_seed_taxonomy_terms', 20);
