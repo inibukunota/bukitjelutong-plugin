@@ -1,9 +1,10 @@
 <?php
 defined('ABSPATH') || exit;
 
-function bjdc_get_related_businesses($post_id) {
+function bjdc_get_related_businesses($post_id, $limit = 12) {
     $ids = array_map('absint', (array) get_post_meta($post_id, '_bjdc_related_businesses', true));
     $ids = array_values(array_unique(array_filter($ids)));
+    $limit = max(1, min(50, absint($limit)));
 
     if (!$ids) {
         return [];
@@ -13,8 +14,9 @@ function bjdc_get_related_businesses($post_id) {
         'post_type' => 'business',
         'post__in' => $ids,
         'post_status' => 'publish',
-        'posts_per_page' => -1,
+        'posts_per_page' => $limit,
         'orderby' => 'post__in',
+        'no_found_rows' => true,
     ]);
 }
 
@@ -48,6 +50,7 @@ function bjdc_get_business_events($business_id, $limit = 6) {
         'meta_key' => '_bjdc_event_start',
         'orderby' => 'meta_value',
         'order' => 'ASC',
+        'no_found_rows' => true,
     ]);
 }
 
@@ -67,5 +70,6 @@ function bjdc_get_business_offers($business_id, $limit = 6) {
         'meta_value' => $business_id,
         'orderby' => 'date',
         'order' => 'DESC',
+        'no_found_rows' => true,
     ]);
 }
