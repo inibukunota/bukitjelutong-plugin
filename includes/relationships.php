@@ -51,9 +51,9 @@ function bjdc_get_business_events($business_id, $limit = 6) {
             ],
             [
                 'key' => '_bjdc_event_start',
-                'value' => current_time('Y-m-d H:i:s'),
+                'value' => current_time('Y-m-d'),
                 'compare' => '>=',
-                'type' => 'DATETIME',
+                'type' => 'DATE',
             ],
         ],
         'meta_key' => '_bjdc_event_start',
