@@ -2,12 +2,12 @@
 /**
  * Plugin Name: BJ Directory Core
  * Description: Core content model and relationships for Bukit Jelutong Digital Community.
- * Version: 0.2.0
+ * Version: 0.2.1
  */
 
 defined('ABSPATH') || exit;
 
-define('BJDC_VERSION', '0.2.0');
+define('BJDC_VERSION', '0.2.1');
 define('BJDC_PLUGIN_FILE', __FILE__);
 define('BJDC_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('BJDC_PLUGIN_URL', plugin_dir_url(__FILE__));
