@@ -115,23 +115,10 @@ function bjdc_schema_event($post_id) {
         'image' => bjdc_schema_image($post_id),
         'startDate' => bjdc_schema_datetime($start),
         'endDate' => bjdc_schema_datetime($end),
-        'eventAttendanceMode' => 'https://schema.org/OfflineEventAttendanceMode',
-        'eventStatus' => 'https://schema.org/EventScheduled',
         'location' => $location ? [
             '@type' => 'Place',
             'name' => $location,
-            'address' => [
-                '@type' => 'PostalAddress',
-                'addressLocality' => 'Bukit Jelutong',
-                'addressRegion' => 'Selangor',
-                'addressCountry' => 'MY',
-            ],
         ] : null,
-        'organizer' => [
-            '@type' => 'Organization',
-            'name' => bjdc_schema_site_name(),
-            'url' => home_url('/'),
-        ],
     ]);
 }
 
@@ -149,7 +136,6 @@ function bjdc_schema_offer($post_id) {
         'image' => bjdc_schema_image($post_id),
         'validFrom' => bjdc_schema_datetime($start),
         'validThrough' => bjdc_schema_datetime($end),
-        'availability' => 'https://schema.org/InStock',
         'seller' => $business ? [
             '@type' => 'LocalBusiness',
             'name' => get_the_title($business),
