@@ -15,8 +15,8 @@ function bjdc_business_fields() {
 
 function bjdc_event_fields() {
     return [
-        'event_start' => 'Start date/time',
-        'event_end' => 'End date/time',
+        'event_start' => 'Start date',
+        'event_end' => 'End date',
         'event_location' => 'Location',
     ];
 }
@@ -108,7 +108,7 @@ function bjdc_event_meta_box($post) {
 
     foreach (bjdc_event_fields() as $key => $label) {
         $value = get_post_meta($post->ID, '_bjdc_' . $key, true);
-        $type = in_array($key, ['event_start', 'event_end'], true) ? 'datetime-local' : 'text';
+        $type = in_array($key, ['event_start', 'event_end'], true) ? 'date' : 'text';
 
         printf(
             '<p><label for="bjdc_%1$s"><strong>%2$s</strong></label><br><input class="widefat" type="%4$s" id="bjdc_%1$s" name="bjdc_%1$s" value="%3$s"></p>',
@@ -127,7 +127,7 @@ function bjdc_offer_meta_box($post) {
         $value = get_post_meta($post->ID, '_bjdc_' . $key, true);
 
         printf(
-            '<p><label for="bjdc_%1$s"><strong>%2$s</strong></label><br><input class="widefat" type="datetime-local" id="bjdc_%1$s" name="bjdc_%1$s" value="%3$s"></p>',
+            '<p><label for="bjdc_%1$s"><strong>%2$s</strong></label><br><input class="widefat" type="date" id="bjdc_%1$s" name="bjdc_%1$s" value="%3$s"></p>',
             esc_attr($key),
             esc_html($label),
             esc_attr($value)
@@ -197,7 +197,7 @@ function bjdc_offer_business_meta_box($post) {
     );
 }
 
-function bjdc_normalize_datetime($value) {
+function bjdc_normalize_date($value) {
     $value = sanitize_text_field(wp_unslash($value));
 
     if (!$value) {
@@ -206,8 +206,49 @@ function bjdc_normalize_datetime($value) {
 
     $timestamp = strtotime($value);
 
-    return $timestamp ? date('Y-m-d\\TH:i', $timestamp) : '';
+    return $timestamp ? date('Y-m-d', $timestamp) : '';
 }
+
+function bjdc_migrate_event_offer_dates() {
+    if (get_option('bjdc_date_fields_migrated') === '1') {
+        return;
+    }
+
+    $posts = get_posts([
+        'post_type' => ['event', 'offer'],
+        'post_status' => 'any',
+        'posts_per_page' => -1,
+        'fields' => 'ids',
+        'no_found_rows' => true,
+    ]);
+
+    $fields = [
+        'event' => ['event_start', 'event_end'],
+        'offer' => ['offer_start', 'offer_end'],
+    ];
+
+    foreach ($posts as $post_id) {
+        $post_type = get_post_type($post_id);
+
+        foreach ($fields[$post_type] ?? [] as $key) {
+            $meta_key = '_bjdc_' . $key;
+            $value = get_post_meta($post_id, $meta_key, true);
+
+            if (!$value || preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $value)) {
+                continue;
+            }
+
+            $timestamp = strtotime($value);
+
+            if ($timestamp) {
+                update_post_meta($post_id, $meta_key, wp_date('Y-m-d', $timestamp));
+            }
+        }
+    }
+
+    update_option('bjdc_date_fields_migrated', '1', false);
+}
+add_action('init', 'bjdc_migrate_event_offer_dates', 30);
 
 function bjdc_validate_before_publish($new_status, $old_status, $post) {
     if (!$post instanceof WP_Post || $new_status !== 'publish') {
@@ -240,7 +281,7 @@ function bjdc_validate_before_publish($new_status, $old_status, $post) {
         $end = get_post_meta($post->ID, '_bjdc_event_end', true);
 
         if ($start && $end && strtotime($end) < strtotime($start)) {
-            $errors[] = 'Event end date/time must be later than the start date/time.';
+            $errors[] = 'Event end date must be on or after the start date.';
         }
     }
 
@@ -311,7 +352,7 @@ function bjdc_save_meta($post_id) {
                 $value = wp_unslash($_POST['bjdc_' . $key]);
 
                 if (in_array($key, ['event_start', 'event_end'], true)) {
-                    $value = bjdc_normalize_datetime($value);
+                    $value = bjdc_normalize_date($value);
                 } else {
                     $value = sanitize_text_field($value);
                 }
@@ -327,7 +368,7 @@ function bjdc_save_meta($post_id) {
                 update_post_meta(
                     $post_id,
                     '_bjdc_' . $key,
-                    bjdc_normalize_datetime(wp_unslash($_POST['bjdc_' . $key]))
+                    bjdc_normalize_date(wp_unslash($_POST['bjdc_' . $key]))
                 );
             }
         }
