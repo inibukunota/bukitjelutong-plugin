@@ -42,11 +42,20 @@ function bjdc_get_business_events($business_id, $limit = 6) {
         'post_type' => 'event',
         'post_status' => 'publish',
         'posts_per_page' => $limit,
-        'meta_query' => [[
-            'key' => '_bjdc_related_businesses',
+        'meta_query' => [
+            'relation' => 'AND',
+            [
+                'key' => '_bjdc_related_businesses',
             'value' => 'i:' . $business_id . ';',
-            'compare' => 'LIKE',
-        ]],
+                'compare' => 'LIKE',
+            ],
+            [
+                'key' => '_bjdc_event_start',
+                'value' => current_time('Y-m-d H:i:s'),
+                'compare' => '>=',
+                'type' => 'DATETIME',
+            ],
+        ],
         'meta_key' => '_bjdc_event_start',
         'orderby' => 'meta_value',
         'order' => 'ASC',
@@ -68,6 +77,19 @@ function bjdc_get_business_offers($business_id, $limit = 6) {
         'posts_per_page' => $limit,
         'meta_key' => '_bjdc_offer_business',
         'meta_value' => $business_id,
+        'meta_query' => [
+            'relation' => 'OR',
+            [
+                'key' => '_bjdc_offer_end',
+                'compare' => 'NOT EXISTS',
+            ],
+            [
+                'key' => '_bjdc_offer_end',
+                'value' => current_time('Y-m-d H:i:s'),
+                'compare' => '>=',
+                'type' => 'DATETIME',
+            ],
+        ],
         'orderby' => 'date',
         'order' => 'DESC',
         'no_found_rows' => true,
