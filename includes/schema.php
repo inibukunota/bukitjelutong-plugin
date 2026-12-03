@@ -134,8 +134,8 @@ function bjdc_schema_offer($post_id) {
         'description' => wp_strip_all_tags(get_the_excerpt($post_id)),
         'url' => get_permalink($post_id),
         'image' => bjdc_schema_image($post_id),
-        'validFrom' => bjdc_schema_datetime($start),
-        'validThrough' => bjdc_schema_datetime($end),
+        'validFrom' => bjdc_schema_date($start),
+        'validThrough' => bjdc_schema_date($end),
         'seller' => $business ? [
             '@type' => 'LocalBusiness',
             'name' => get_the_title($business),
