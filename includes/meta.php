@@ -138,18 +138,31 @@ function bjdc_offer_meta_box($post) {
 }
 
 function bjdc_business_search_field($name, $selected = 0, $multiple = false, $label = '') {
-    $selected_ids = $multiple ? array_map('absint', (array) $selected) : [absint($selected)];
+    $selected_ids = array_values(array_unique(array_filter(
+        array_map('absint', (array) $selected)
+    )));
     $values = [];
 
-    foreach ($selected_ids as $id) {
-        if (!$id) {
-            continue;
+    if ($selected_ids) {
+        $businesses = get_posts([
+            'post_type' => 'business',
+            'post_status' => 'any',
+            'post__in' => $selected_ids,
+            'posts_per_page' => count($selected_ids),
+            'orderby' => 'post__in',
+            'no_found_rows' => true,
+        ]);
+
+        $titles = [];
+
+        foreach ($businesses as $business) {
+            $titles[$business->ID] = $business->post_title;
         }
 
-        $business = get_post($id);
-
-        if ($business && $business->post_type === 'business') {
-            $values[] = ['id' => $id, 'title' => $business->post_title];
+        foreach ($selected_ids as $id) {
+            if (isset($titles[$id])) {
+                $values[] = ['id' => $id, 'title' => $titles[$id]];
+            }
         }
     }
 
@@ -175,7 +188,9 @@ function bjdc_business_search_field($name, $selected = 0, $multiple = false, $la
 
 function bjdc_related_businesses_meta_box($post) {
     wp_nonce_field('bjdc_save_meta', 'bjdc_meta_nonce');
-    $selected = array_map('intval', (array) get_post_meta($post->ID, '_bjdc_related_businesses', true));
+    $selected = bjdc_normalize_relationship_ids(
+        get_post_meta($post->ID, '_bjdc_related_businesses', false)
+    );
 
     bjdc_business_search_field(
         'bjdc_related_businesses[]',
@@ -214,18 +229,22 @@ function bjdc_migrate_event_offer_dates() {
         return;
     }
 
-    $posts = get_posts([
-        'post_type' => ['event', 'offer'],
-        'post_status' => 'any',
-        'posts_per_page' => -1,
-        'fields' => 'ids',
-        'no_found_rows' => true,
-    ]);
-
     $fields = [
         'event' => ['event_start', 'event_end'],
         'offer' => ['offer_start', 'offer_end'],
     ];
+
+    $page = max(1, (int) get_option('bjdc_date_fields_migration_page', 1));
+    $posts = get_posts([
+        'post_type' => ['event', 'offer'],
+        'post_status' => 'any',
+        'posts_per_page' => 100,
+        'paged' => $page,
+        'fields' => 'ids',
+        'no_found_rows' => true,
+    ]);
+
+    update_post_caches($posts, 'any', false, true);
 
     foreach ($posts as $post_id) {
         $post_type = get_post_type($post_id);
@@ -246,9 +265,76 @@ function bjdc_migrate_event_offer_dates() {
         }
     }
 
-    update_option('bjdc_date_fields_migrated', '1', false);
+    if (count($posts) < 100) {
+        update_option('bjdc_date_fields_migrated', '1', false);
+        delete_option('bjdc_date_fields_migration_page');
+    } else {
+        update_option('bjdc_date_fields_migration_page', $page + 1, false);
+    }
 }
 add_action('init', 'bjdc_migrate_event_offer_dates', 30);
+
+function bjdc_store_related_businesses($post_id, $ids) {
+    $ids = bjdc_normalize_relationship_ids($ids);
+
+    delete_post_meta($post_id, '_bjdc_related_businesses');
+
+    foreach ($ids as $id) {
+        add_post_meta($post_id, '_bjdc_related_businesses', $id, false);
+    }
+}
+
+function bjdc_migrate_relationship_meta() {
+    if (get_option('bjdc_relationship_meta_migrated') === '1') {
+        return;
+    }
+
+    $page = max(1, (int) get_option('bjdc_relationship_meta_migration_page', 1));
+    $posts = get_posts([
+        'post_type' => ['post', 'event'],
+        'post_status' => 'any',
+        'posts_per_page' => 100,
+        'paged' => $page,
+        'fields' => 'ids',
+        'meta_key' => '_bjdc_related_businesses',
+        'no_found_rows' => true,
+    ]);
+
+    update_post_caches($posts, 'any', false, true);
+
+    $business_ids = [];
+
+    foreach ($posts as $post_id) {
+        $business_ids = array_merge(
+            $business_ids,
+            bjdc_normalize_relationship_ids(
+                get_post_meta($post_id, '_bjdc_related_businesses', false)
+            )
+        );
+    }
+
+    $business_ids = array_values(array_unique($business_ids));
+    update_post_caches($business_ids, 'business', false, true);
+
+    foreach ($posts as $post_id) {
+        $ids = bjdc_normalize_relationship_ids(
+            get_post_meta($post_id, '_bjdc_related_businesses', false)
+        );
+        $ids = array_values(array_filter($ids, static function ($id) {
+            return get_post_type($id) === 'business';
+        }));
+
+        bjdc_store_related_businesses($post_id, $ids);
+    }
+
+    if (count($posts) < 100) {
+        update_option('bjdc_relationship_meta_migrated', '1', false);
+        delete_option('bjdc_relationship_meta_migration_page');
+    } else {
+        update_option('bjdc_relationship_meta_migration_page', $page + 1, false);
+    }
+}
+add_action('init', 'bjdc_migrate_relationship_meta', 30);
 
 function bjdc_validate_before_publish($new_status, $old_status, $post) {
     if (!$post instanceof WP_Post || $new_status !== 'publish') {
@@ -264,7 +350,11 @@ function bjdc_validate_before_publish($new_status, $old_status, $post) {
     if ($post->post_type === 'offer') {
         $business_id = absint(get_post_meta($post->ID, '_bjdc_offer_business', true));
 
-        if (!$business_id || get_post_type($business_id) !== 'business') {
+        if (
+            !$business_id ||
+            get_post_type($business_id) !== 'business' ||
+            get_post_status($business_id) !== 'publish'
+        ) {
             $errors[] = 'Every offer must be linked to a business before it can be published.';
         }
 
@@ -390,11 +480,26 @@ function bjdc_save_meta($post_id) {
             : [];
 
         $ids = array_values(array_unique(array_filter($ids)));
-        $ids = array_values(array_filter($ids, static function ($id) {
-            return get_post_type($id) === 'business';
-        }));
+        $ids = array_slice($ids, 0, 50);
 
-        update_post_meta($post_id, '_bjdc_related_businesses', $ids);
+        if ($ids) {
+            $businesses = get_posts([
+                'post_type' => 'business',
+                'post_status' => 'any',
+                'post__in' => $ids,
+                'posts_per_page' => count($ids),
+                'fields' => 'ids',
+                'orderby' => 'post__in',
+                'no_found_rows' => true,
+            ]);
+
+            $valid_ids = array_fill_keys($businesses, true);
+            $ids = array_values(array_filter($ids, static function ($id) use ($valid_ids) {
+                return isset($valid_ids[$id]);
+            }));
+        }
+
+        bjdc_store_related_businesses($post_id, $ids);
     }
 }
 add_action('save_post', 'bjdc_save_meta');
@@ -419,6 +524,7 @@ function bjdc_business_search_ajax() {
         'post_status' => ['publish', 'draft', 'pending', 'private'],
         'posts_per_page' => 20,
         's' => $search,
+        'search_columns' => ['post_title'],
         'orderby' => 'title',
         'order' => 'ASC',
     ]);

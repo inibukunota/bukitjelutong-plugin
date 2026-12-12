@@ -8,7 +8,6 @@
 defined('ABSPATH') || exit;
 
 define('BJDC_VERSION', '0.2.1');
-define('BJDC_PLUGIN_FILE', __FILE__);
 define('BJDC_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('BJDC_PLUGIN_URL', plugin_dir_url(__FILE__));
 

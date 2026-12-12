@@ -1,9 +1,29 @@
 <?php
 defined('ABSPATH') || exit;
 
+function bjdc_normalize_relationship_ids($values) {
+    $ids = [];
+
+    foreach ((array) $values as $value) {
+        if (is_array($value)) {
+            $ids = array_merge($ids, bjdc_normalize_relationship_ids($value));
+            continue;
+        }
+
+        $id = absint($value);
+
+        if ($id) {
+            $ids[] = $id;
+        }
+    }
+
+    return array_values(array_unique($ids));
+}
+
 function bjdc_get_related_businesses($post_id, $limit = 12) {
-    $ids = array_map('absint', (array) get_post_meta($post_id, '_bjdc_related_businesses', true));
-    $ids = array_values(array_unique(array_filter($ids)));
+    $ids = bjdc_normalize_relationship_ids(
+        get_post_meta($post_id, '_bjdc_related_businesses', false)
+    );
     $limit = max(1, min(50, absint($limit)));
 
     if (!$ids) {
@@ -23,11 +43,15 @@ function bjdc_get_related_businesses($post_id, $limit = 12) {
 function bjdc_get_offer_business($offer_id) {
     $id = absint(get_post_meta($offer_id, '_bjdc_offer_business', true));
 
-    if (!$id || get_post_type($id) !== 'business' || get_post_status($id) !== 'publish') {
+    if (!$id) {
         return null;
     }
 
-    return get_post($id);
+    $business = get_post($id);
+
+    return $business && $business->post_type === 'business' && $business->post_status === 'publish'
+        ? $business
+        : null;
 }
 
 function bjdc_get_business_events($business_id, $limit = 6) {
@@ -46,8 +70,9 @@ function bjdc_get_business_events($business_id, $limit = 6) {
             'relation' => 'AND',
             [
                 'key' => '_bjdc_related_businesses',
-            'value' => 'i:' . $business_id . ';',
-                'compare' => 'LIKE',
+                'value' => $business_id,
+                'compare' => '=',
+                'type' => 'NUMERIC',
             ],
             [
                 'key' => '_bjdc_event_start',

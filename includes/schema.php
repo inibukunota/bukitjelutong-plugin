@@ -13,12 +13,13 @@ function bjdc_schema_output($data) {
 
     $json = wp_json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
+    if ($json === false) {
+        error_log('BJDC: Unable to encode schema JSON-LD.');
+        return;
+    }
+
     // Prevent a stray "</script>" in any field from closing the tag early.
     echo "\n" . '<script type="application/ld+json">' . str_replace('</', '<\/', $json) . '</script>' . "\n";
-}
-
-function bjdc_schema_site_name() {
-    return get_bloginfo('name');
 }
 
 function bjdc_schema_date($value) {
@@ -36,7 +37,7 @@ function bjdc_schema_head() {
         bjdc_schema_output([
             '@context' => 'https://schema.org',
             '@type' => 'WebSite',
-            'name' => bjdc_schema_site_name(),
+            'name' => get_bloginfo('name'),
             'url' => home_url('/'),
             'potentialAction' => [
                 '@type' => 'SearchAction',
@@ -125,7 +126,7 @@ function bjdc_schema_event($post_id) {
 function bjdc_schema_offer($post_id) {
     $start = get_post_meta($post_id, '_bjdc_offer_start', true);
     $end = get_post_meta($post_id, '_bjdc_offer_end', true);
-    $business = function_exists('bjdc_get_offer_business') ? bjdc_get_offer_business($post_id) : null;
+    $business = bjdc_get_offer_business($post_id);
 
     bjdc_schema_output([
         '@context' => 'https://schema.org',
