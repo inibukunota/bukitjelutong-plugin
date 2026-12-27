@@ -1,0 +1,3 @@
+{
+  "install": "sed -i '/case \\$- in/,/esac/d' \"$HOME/.bashrc\" 2>/dev/null || true; mkdir -p \"$HOME/.local/bin\"; grep -qxF 'export PATH=\"$HOME/.local/bin:$PATH\"' \"$HOME/.bashrc\" || echo 'export PATH=\"$HOME/.local/bin:$PATH\"' >> \"$HOME/.bashrc\"; export PATH=\"$HOME/.local/bin:$PATH\"; if ! command -v wp >/dev/null 2>&1; then curl -fsSL https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o \"$HOME/.local/bin/wp\" && chmod +x \"$HOME/.local/bin/wp\"; fi; find . -not -path './.git/*' -name '*.php' -print0 | xargs -0 -n1 php -l; if command -v node >/dev/null 2>&1; then node --check assets/admin.js; fi"
+}
