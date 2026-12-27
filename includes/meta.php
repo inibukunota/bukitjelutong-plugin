@@ -59,7 +59,12 @@ function bjdc_register_rest_meta() {
 }
 add_action('init', 'bjdc_register_rest_meta', 20);
 
+function bjdc_seo_post_types() {
+    return ['post', 'page', 'business', 'event', 'offer'];
+}
+
 function bjdc_add_meta_boxes() {
+    add_meta_box('bjdc_seo', 'SEO', 'bjdc_seo_meta_box', bjdc_seo_post_types(), 'normal', 'default');
     add_meta_box('bjdc_business_details', 'Business Details', 'bjdc_business_meta_box', 'business', 'normal', 'high');
     add_meta_box('bjdc_event_details', 'Event Details', 'bjdc_event_meta_box', 'event', 'normal', 'high');
     add_meta_box('bjdc_offer_details', 'Offer Details', 'bjdc_offer_meta_box', 'offer', 'normal', 'high');
@@ -67,6 +72,16 @@ function bjdc_add_meta_boxes() {
     add_meta_box('bjdc_offer_business', 'Business', 'bjdc_offer_business_meta_box', 'offer', 'side', 'high');
 }
 add_action('add_meta_boxes', 'bjdc_add_meta_boxes');
+
+function bjdc_seo_meta_box($post) {
+    $value = get_post_meta($post->ID, '_bjdc_seo_description', true);
+
+    printf(
+        '<p><label for="bjdc_seo_description"><strong>Meta description</strong></label></p><textarea class="widefat" id="bjdc_seo_description" name="bjdc_seo_description" rows="3" maxlength="160">%s</textarea><p class="description">Write a clear, useful description for search results. Aim for around 120–160 characters. This is also used for social sharing descriptions.</p><p><span id="bjdc-seo-description-count">0</span> / 160 characters</p>',
+        esc_textarea($value)
+    );
+}
+
 
 function bjdc_business_meta_box($post) {
     wp_nonce_field('bjdc_save_meta', 'bjdc_meta_nonce');
@@ -414,6 +429,16 @@ function bjdc_save_meta($post_id) {
 
     $post_type = get_post_type($post_id);
 
+    if (in_array($post_type, bjdc_seo_post_types(), true) && isset($_POST['bjdc_seo_description'])) {
+        $seo_description = sanitize_textarea_field(wp_unslash($_POST['bjdc_seo_description']));
+
+        if ($seo_description !== '') {
+            update_post_meta($post_id, '_bjdc_seo_description', $seo_description);
+        } else {
+            delete_post_meta($post_id, '_bjdc_seo_description');
+        }
+    }
+
     if ($post_type === 'business') {
         foreach (array_keys(bjdc_business_fields()) as $key) {
             if (!isset($_POST['bjdc_' . $key])) {
@@ -553,7 +578,7 @@ function bjdc_admin_assets($hook) {
 
     $screen = get_current_screen();
 
-    if (!$screen || !in_array($screen->post_type, ['post', 'event', 'offer'], true)) {
+    if (!$screen || !in_array($screen->post_type, bjdc_seo_post_types(), true)) {
         return;
     }
 
