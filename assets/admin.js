@@ -1,4 +1,17 @@
 jQuery(function($){
+    function updateSeoDescriptionCount() {
+        var field = $('#bjdc_seo_description'),
+            count = $('#bjdc-seo-description-count');
+
+        if (!field.length || !count.length) {
+            return;
+        }
+
+        count.text(field.val().length);
+    }
+
+    updateSeoDescriptionCount();
+    $(document).on('input', '#bjdc_seo_description', updateSeoDescriptionCount);
     $(document).on('input','.bjdc-business-search',function(){
         var input=$(this),
             picker=input.closest('.bjdc-business-picker'),
