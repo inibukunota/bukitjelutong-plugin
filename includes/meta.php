@@ -74,6 +74,7 @@ function bjdc_add_meta_boxes() {
 add_action('add_meta_boxes', 'bjdc_add_meta_boxes');
 
 function bjdc_seo_meta_box($post) {
+    wp_nonce_field('bjdc_save_meta', 'bjdc_meta_nonce');
     $value = get_post_meta($post->ID, '_bjdc_seo_description', true);
 
     printf(

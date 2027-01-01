@@ -9,7 +9,7 @@ defined('ABSPATH') || exit;
  */
 
 function bjdc_og_default_image() {
-    return 'https://bukitjelutong.org/wp-content/uploads/2026/12/261227-bjdc-default-image.webp';
+    return home_url('/wp-content/uploads/2026/12/261227-bjdc-default-image.webp');
 }
 
 function bjdc_og_image($post_id = 0) {
@@ -80,13 +80,35 @@ function bjdc_output_open_graph() {
     $post_id = is_singular() ? get_queried_object_id() : 0;
     $is_singular = (bool) $post_id;
 
-    $title = $is_singular
-        ? get_the_title($post_id)
-        : get_bloginfo('name');
-
-    $url = $is_singular
-        ? (wp_get_canonical_url($post_id) ?: get_permalink($post_id))
-        : home_url('/');
+    if ($is_singular) {
+        $title = get_the_title($post_id);
+        $url = wp_get_canonical_url($post_id) ?: get_permalink($post_id);
+    } elseif (is_front_page()) {
+        $title = get_bloginfo('name');
+        $url = home_url('/');
+    } else {
+        $title = wp_get_document_title();
+        if (function_exists('bjdc_canonical_url')) {
+            $url = bjdc_canonical_url();
+        } else {
+            $url = '';
+        }
+        if (!$url) {
+            if (get_query_var('bjdc_stories')) {
+                $paged = max(1, (int) (get_query_var('paged') ?: get_query_var('page')));
+                $url = $paged > 1
+                    ? home_url('/stories/page/' . $paged . '/')
+                    : home_url('/stories/');
+            } elseif (is_post_type_archive()) {
+                $url = get_post_type_archive_link(get_query_var('post_type')) ?: home_url('/');
+            } elseif (is_tax() || is_category() || is_tag()) {
+                $term_link = get_term_link(get_queried_object());
+                $url = !is_wp_error($term_link) ? $term_link : home_url('/');
+            } else {
+                $url = home_url('/');
+            }
+        }
+    }
 
     $type = ($is_singular && get_post_type($post_id) === 'post')
         ? 'article'
@@ -139,6 +161,10 @@ function bjdc_output_open_graph() {
 
     if (!empty($image['url'])) {
         echo '<meta name="twitter:image" content="' . esc_url($image['url']) . '">' . PHP_EOL;
+
+        if (!empty($image['alt'])) {
+            echo '<meta name="twitter:image:alt" content="' . esc_attr(wp_strip_all_tags($image['alt'])) . '">' . PHP_EOL;
+        }
     }
 }
 add_action('wp_head', 'bjdc_output_open_graph', 2);
